@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'tfmini_node = tishtar_sensors.tfmini_node:main',
             'imu_node = tishtar_sensors.imu_node:main',
+            'ultrasonic_node = tishtar_sensors.ultrasonic_node:main',
         ],
     },
     )
