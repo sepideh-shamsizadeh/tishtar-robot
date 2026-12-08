@@ -107,6 +107,11 @@ class TriggeredTFmini:
         with self._lock:
             self._set_frame_rate(FRAME_RATE_ZERO)
 
+    def set_frame_rate_100(self) -> None:
+        """Enable volatile continuous output for an explicit bench control."""
+        with self._lock:
+            self._set_frame_rate(FRAME_RATE_100)
+
     def measure(self) -> TriggeredMeasurement:
         """Require 0 Hz, drain stale traffic, then read one valid single shot."""
         with self._lock:

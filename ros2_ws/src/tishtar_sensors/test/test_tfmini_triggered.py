@@ -199,6 +199,14 @@ def test_restores_only_when_explicit(uart: FakeUART) -> None:
     assert uart.close_calls == 1
 
 
+def test_continuous_control_requires_zero_before_next_shot(uart: FakeUART) -> None:
+    """Switch to the optical control and require 0 Hz again before a shot."""
+    with driver.TriggeredTFmini() as sensor:
+        sensor.set_frame_rate_100()
+        assert sensor.measure().frame.raw == FRAME
+    assert uart.writes == [RESTORE, ZERO, TRIGGER, ZERO]
+
+
 def test_benchmark_summary() -> None:
     """Report percentiles and count failed attempts separately."""
     report = validate.summarize([1.0, 2.0, 3.0], 4)
@@ -220,4 +228,19 @@ def test_cli_benchmark(count: int, uart: FakeUART, capsys: pytest.CaptureFixture
     assert validate.main(['--count', str(count)]) == 1
     assert uart.writes.count(TRIGGER) == count
     assert json.loads(capsys.readouterr().out)['failures'] == 1
+    assert uart.close_calls == 1
+
+
+@pytest.mark.parametrize('interruption', [None, RuntimeError, KeyboardInterrupt, SystemExit])
+def test_continuous_control_cleanup(uart: FakeUART, interruption: type | None) -> None:
+    """A session leaving the 100 Hz control must re-acknowledge 0 Hz and close."""
+    if interruption is None:
+        with driver.TriggeredTFmini() as sensor:
+            sensor.set_frame_rate_100()
+    else:
+        with pytest.raises(interruption):
+            with driver.TriggeredTFmini() as sensor:
+                sensor.set_frame_rate_100()
+                raise interruption()
+    assert uart.writes == [RESTORE, ZERO]
     assert uart.close_calls == 1
