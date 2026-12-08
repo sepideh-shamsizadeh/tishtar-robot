@@ -1,0 +1,20 @@
+{
+  "source": "calibration/datasets/ir_normal_20261208_194901/frames.jsonl",
+  "successful_frames": 450,
+  "exposure_us_observed": [
+    11984
+  ],
+  "analogue_gain_observed": [
+    2.0
+  ],
+  "colour_gains_observed": [
+    [
+      1.5,
+      1.5
+    ]
+  ],
+  "frame_duration_us_observed": [
+    33326
+  ],
+  "missing_image_files": 0
+}

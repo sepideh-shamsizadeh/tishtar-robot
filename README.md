@@ -15,3 +15,11 @@ TISHTAR is an autonomous mobile robot project integrating ROS 2 Jazzy, STM32, Ra
 ## Project Status
 
 🚧 Under active development.
+
+## Calibration roadmap
+
+- **Phase 1 complete** — Repository and hardware interface audit. [Phase 1 audit](docs/validation/calibration-phase-1.md)
+- **Phase 2 complete** — Triggered TFmini UART driver and Raspberry Pi benchmarks. [Phase 2 validation](docs/validation/calibration-phase-2.md)
+- **Phase 3 complete for the stationary bench setup** — Camera synchronization and infrared comparison. Use a provisional 5 ms guard after UART receipt with the validated camera configuration. [Phase 3 validation](docs/validation/calibration-phase-3.md)
+- **Phase 4 pending** — Persistent Pi acquisition and remote Pan-Tilt control.
+- **Phases 5–7 pending** — Mac calibration client, collection modes, and end-to-end benchmarks and documentation.

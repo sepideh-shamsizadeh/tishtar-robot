@@ -1,0 +1,36 @@
+{
+  "output": "calibration/datasets/ir_extended_20261208_192053",
+  "guard_ms": [
+    0.0,
+    5.0,
+    10.0,
+    20.0,
+    30.0
+  ],
+  "repeats": 50,
+  "seed": 219,
+  "settle_ms": 500,
+  "threshold": 24,
+  "width": 640,
+  "height": 480,
+  "fps": 30.0,
+  "exposure_us": 8000,
+  "gain": 1.0,
+  "colour_gains": [
+    1.5,
+    1.5
+  ],
+  "tuning": "/usr/local/share/libcamera/ipa/rpi/vc4/imx219_noir.json",
+  "sensor_clock": "monotonic",
+  "camera_timeout": 2,
+  "port": "/dev/ttyS0",
+  "baudrate": 115200,
+  "uart_timeout": 0.5,
+  "uart_quiet": 0.03,
+  "firmware": [
+    2,
+    4,
+    3
+  ],
+  "camera_to_monotonic_offset_ns": 0
+}

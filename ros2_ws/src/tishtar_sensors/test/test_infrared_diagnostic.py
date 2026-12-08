@@ -10,10 +10,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+from PIL import Image
 
 import pytest
 
 from tishtar_sensors import imx219_capture as camera_module
+from tishtar_sensors import infrared_compare as offline
 from tishtar_sensors import infrared_diagnostic as diagnostic
 from tishtar_sensors.tfmini_protocol import decode_frame
 from tishtar_sensors.tfmini_triggered import TFminiTimeout, TriggeredMeasurement
@@ -120,7 +122,7 @@ def test_controls_guard_timing_and_comparison(
     pair = next(row for row in rows if row.get('distance_cm'))
     assert pair['cutoff_monotonic_ns'] == sample.response_ns + pair['guard_ms'] * 1e6
     assert pair['response_to_exposure_start_ms'] == pair['guard_ms']
-    summary = diagnostic.compare(tmp_path, rows, 24)
+    summary = offline.compare(tmp_path, rows, 24)
     assert summary['continuous_100hz']['maximum_brightened_pixels'] == 1
     assert summary['zero_after_triggers']['maximum_brightened_pixels'] == 0
     triggered_groups = [group for key, group in summary.items() if key.startswith('triggered')]
@@ -131,7 +133,7 @@ def test_negative_pixel_delta_does_not_wrap() -> None:
     """A pixel that grows darker cannot count as a positive artifact."""
     dark = np.zeros((1, 1, 3), dtype=np.uint8)
     light = np.full_like(dark, 200)
-    assert diagnostic.artifact_scores(dark, light, 24)['brightened_pixels'] == 0
+    assert offline.artifact_scores(dark, light, 24)['brightened_pixels'] == 0
 
 
 def test_local_chromatic_shift_with_no_brightening() -> None:
@@ -139,7 +141,7 @@ def test_local_chromatic_shift_with_no_brightening() -> None:
     baseline = np.full((64, 64, 3), 120, dtype=np.uint8)
     image = baseline.copy()
     image[42, 7, 1] -= 40
-    scores = diagnostic.artifact_scores(image, baseline, 24)
+    scores = offline.artifact_scores(image, baseline, 24)
     assert scores['brightened_pixels'] == 0
     assert scores['colour_shifted_pixels'] == 1
     assert scores['peak_colour_shift_dn'] == 40
@@ -162,3 +164,36 @@ def test_stops_on_white_balance_drift(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match='drifted'):
         diagnostic.collect(sensor, camera, args, records)
     assert json.loads(records.getvalue().splitlines()[-1])['condition'] == 'continuous_100hz'
+
+
+def test_offline_comparison_uses_guard_metadata(tmp_path: Path) -> None:
+    """Group indistinguishable filenames by guard and keep the dataset unchanged."""
+    dataset = tmp_path / 'dataset'
+    dataset.mkdir()
+    rows = []
+    for index, guard in enumerate([None, 0, 5], start=1):
+        condition = 'zero_before' if guard is None else 'triggered'
+        gap = None if guard is None else guard + 12.5
+        image = np.zeros((12, 12, 3), dtype=np.uint8)
+        if guard == 5:
+            image[2, 3] = (60, 0, 45)
+        filename = f'{index:05d}.png'
+        Image.fromarray(image).save(dataset / filename)
+        rows.append({
+            'index': index, 'condition': condition, 'image': filename, 'guard_ms': guard,
+            'response_to_exposure_start_ms': gap,
+        })
+    (dataset / 'config.json').write_text('{"threshold": 24}')
+    manifest = ''.join(json.dumps(row) + '\n' for row in rows)
+    (dataset / 'frames.jsonl').write_text(manifest)
+    before = set(dataset.iterdir())
+
+    output = tmp_path / 'analysis'
+    assert offline.main([str(dataset), '--output', str(output)]) == 0
+    summary = json.loads((output / 'summary.json').read_text())
+    assert summary['triggered_0_ms']['maximum_brightened_pixels'] == 0
+    assert summary['triggered_5_ms']['maximum_brightened_pixels'] == 1
+    assert summary['triggered_5_ms']['min_response_to_exposure_ms'] == 17.5
+    assert (output / 'contact_sheet.png').is_file()
+    assert set(dataset.iterdir()) == before
+    assert (dataset / 'frames.jsonl').read_text() == manifest

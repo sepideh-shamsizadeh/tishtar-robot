@@ -4,14 +4,12 @@
 """Collect stationary IMX219 and TFmini interference comparisons on the Pi."""
 
 import argparse
-from collections import defaultdict
 import json
 import logging
 from math import isfinite
 from pathlib import Path
 from random import Random
 import signal
-from statistics import median
 from time import monotonic_ns
 from typing import TextIO
 
@@ -19,22 +17,10 @@ import numpy as np
 from PIL import Image
 
 from .imx219_capture import CameraFrame, IMX219Capture, open_imx219
+from .infrared_compare import compare
 from .tfmini_triggered import TFminiProtocolError, TriggeredMeasurement, TriggeredTFmini
 
 LOGGER = logging.getLogger(__name__)
-
-
-def artifact_scores(rgb: np.ndarray, baseline: np.ndarray, threshold: int) -> dict[str, int]:
-    """Measure localized positive and chromatic residuals against the 0 Hz reference."""
-    delta = rgb.astype(np.int16) - baseline
-    positive = delta.max(axis=2)
-    chroma = positive - delta.min(axis=2)
-    return {
-        'brightened_pixels': int(np.count_nonzero(positive >= threshold)),
-        'peak_increase_dn': max(0, int(positive.max())),
-        'colour_shifted_pixels': int(np.count_nonzero(chroma >= threshold)),
-        'peak_colour_shift_dn': int(chroma.max()),
-    }
 
 
 def save_frame(
@@ -141,52 +127,6 @@ def collect(
         capture('triggered', cutoff_ns, sample, guard_ms)
     control('zero_after_triggers')
     return rows
-
-
-def compare(output: Path, rows: list[dict], threshold: int) -> dict:
-    """Compare saved images to the initial 0 Hz median and summarize by condition."""
-    def read_rgb(row: dict) -> np.ndarray:
-        with Image.open(output / row['image']) as image:
-            return np.array(image)
-
-    baseline = np.median(
-        [read_rgb(row) for row in rows if row['condition'] == 'zero_before'], axis=0,
-    ).astype(np.int16)
-    groups = defaultdict(list)
-    with (output / 'artifact_metrics.jsonl').open('w') as metrics:
-        for row in rows:
-            key = row['condition']
-            if key == 'triggered':
-                key = f'triggered_{row["guard_ms"]:g}_ms'
-            entry = {
-                'index': row['index'], 'image': row.get('image'),
-                'response_to_exposure_start_ms': row.get('response_to_exposure_start_ms'),
-            }
-            if 'error' not in row:
-                entry.update(artifact_scores(read_rgb(row), baseline, threshold))
-            groups[key].append(entry)
-            metrics.write(json.dumps({'group': key, **entry}) + '\n')
-
-    summary = {}
-    for key, group in groups.items():
-        counts = [entry['brightened_pixels'] for entry in group if 'brightened_pixels' in entry]
-        colour_counts = [
-            entry['colour_shifted_pixels'] for entry in group if 'colour_shifted_pixels' in entry
-        ]
-        gaps = [
-            entry['response_to_exposure_start_ms'] for entry in group
-            if entry['response_to_exposure_start_ms'] is not None
-        ]
-        summary[key] = {
-            'attempts': len(group), 'images': len(counts),
-            'median_brightened_pixels': median(counts) if counts else None,
-            'maximum_brightened_pixels': max(counts) if counts else None,
-            'median_colour_shifted_pixels': median(colour_counts) if colour_counts else None,
-            'maximum_colour_shifted_pixels': max(colour_counts) if colour_counts else None,
-            'min_response_to_exposure_ms': min(gaps) if gaps else None,
-            'max_response_to_exposure_ms': max(gaps) if gaps else None,
-        }
-    return summary
 
 
 def main(argv: list[str] | None = None) -> int:
