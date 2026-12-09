@@ -1,0 +1,92 @@
+{
+  "zero_before": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": null,
+    "max_response_to_exposure_ms": null
+  },
+  "continuous_100hz": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 4676.0,
+    "maximum_brightened_pixels": 4762,
+    "median_colour_shifted_pixels": 4498.5,
+    "maximum_colour_shifted_pixels": 4595,
+    "min_response_to_exposure_ms": null,
+    "max_response_to_exposure_ms": null
+  },
+  "zero_after_continuous": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": null,
+    "max_response_to_exposure_ms": null
+  },
+  "triggered_30_ms": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": 31.271253,
+    "max_response_to_exposure_ms": 62.117356
+  },
+  "triggered_5_ms": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": 5.21831,
+    "max_response_to_exposure_ms": 38.215278
+  },
+  "triggered_20_ms": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": 36.392144,
+    "max_response_to_exposure_ms": 48.00558
+  },
+  "triggered_10_ms": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": 10.004096,
+    "max_response_to_exposure_ms": 43.297562
+  },
+  "triggered_0_ms": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": 2.32742,
+    "max_response_to_exposure_ms": 33.082567
+  },
+  "zero_after_triggers": {
+    "attempts": 50,
+    "images": 50,
+    "median_brightened_pixels": 0.0,
+    "maximum_brightened_pixels": 0,
+    "median_colour_shifted_pixels": 0.0,
+    "maximum_colour_shifted_pixels": 0,
+    "min_response_to_exposure_ms": null,
+    "max_response_to_exposure_ms": null
+  }
+}

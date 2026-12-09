@@ -2,6 +2,8 @@
 
 The local checkout and branch history contained the IMX219 camera frame description and historical libcamera detection notes. The diagnostic adds a headless Picamera2 capture path. It opens a persistent camera stream and reuses the Phase 2 triggered TFmini driver through a single UART owner. It issues no base or Pan-Tilt commands. The ROS 2 sensor nodes retain their existing interfaces.
 
+**Status:** Stationary prototype validation is complete. The bench configuration retains the provisional 5 ms guard and the 24 DN per-pixel evaluation threshold.
+
 ## Stationary bench results
 
 Both experiments used 50 repeats per condition and a 24-DN per-pixel threshold. Each run included 50 continuous frames, 150 frames across three 0 Hz control blocks, and 250 triggered frames across five requested guards. The developer also performed an interactive visual comparison of Experiment B.
@@ -28,6 +30,45 @@ The table below gives the observed range from UART receipt to the estimated firs
 Use the IMX219 with NoIR tuning at 640 × 480. Experiment B requested 12,000 µs exposure, analogue gain 2.0 and colour gains (1.5, 1.5). The frame metadata recorded 11,984 µs and a 33,326 µs frame duration, equivalent to 30.0066 FPS. The developer reported an exposure-test mean intensity of 92.12, p95 of 170 and 0% saturated channels. These intensity statistics come from the separate exposure check. Experiment A requested 8,000 µs at gain 1.0 and recorded 7,996 µs.
 
 The original configurations and summaries plus compact metadata from `frames.jsonl` are retained for [Experiment A](phase-3-results/experiment-a/) and [Experiment B](phase-3-results/experiment-b/). The source runs are `calibration/datasets/ir_extended_20261208_192053` and `calibration/datasets/ir_normal_20261208_194901`. The repository's existing `datasets/` ignore rule covers both raw directories. Keep the image and per-frame files locally. An offline re-run at 24 DN reproduced both summaries and all per-frame metrics from the 900 saved PNGs.
+
+## Offline threshold sensitivity
+
+Each of the two 450-image runs was rescored at 8, 16, 24 and 32 digital numbers (DN), for 3,600 image evaluations across 900 unique images. Each threshold reused the same captures and reference method. The continuous column reports the median of 50 images. Triggered maxima span 250 images across five requested guards, and control maxima span 150 images across three disabled-LiDAR (0 Hz) blocks.
+
+| Experiment | Threshold (DN) | Continuous median brightened pixels | Triggered maximum brightened pixels | 0 Hz maximum brightened pixels |
+| --- | ---: | ---: | ---: | ---: |
+| A underexposed | 8 | 2,636 | 1 | 0 |
+| A underexposed | 16 | 2,119.5 | 0 | 0 |
+| A underexposed | 24 | 1,930 | 0 | 0 |
+| A underexposed | 32 | 1,811 | 0 | 0 |
+| B normal illumination | 8 | 10,868.5 | 1,855 | 801 |
+| B normal illumination | 16 | 5,780.5 | 0 | 0 |
+| B normal illumination | 24 | 4,676 | 0 | 0 |
+| B normal illumination | 32 | 4,178 | 0 | 0 |
+
+At 8 DN, median scores across the triggered groups were substantially closer to those of the 0 Hz control blocks than to continuous 100 Hz operation for both metrics. In Experiment B, triggered group medians ranged from 128 to 208 brightened pixels and 670 to 735.5 colour-shifted pixels. Control block medians ranged from 42.5 to 176 and 427.5 to 601, respectively. Weak residual infrared interference remains possible alongside other sources of low-threshold variation.
+
+At 16 DN, Experiment B recorded up to 8 colour-shifted pixels in triggered images and 6 in controls. At 24 and 32 DN, both metrics were zero in every triggered and control image in both experiments. Continuous operation still produced strong scores at 24 DN, so retain 24 DN as the evaluation threshold for this setup.
+
+The eight original offline summaries are preserved with one file per threshold in each experiment directory. [Experiment A summaries](phase-3-results/experiment-a/threshold-sensitivity/) · [Experiment B summaries](phase-3-results/experiment-b/threshold-sensitivity/)
+
+![Experiment A threshold sensitivity for brightening and colour shift](phase-3-results/experiment-a/threshold-sensitivity/threshold-sensitivity.png)
+
+![Experiment B threshold sensitivity for brightening and colour shift](phase-3-results/experiment-b/threshold-sensitivity/threshold-sensitivity.png)
+
+To regenerate both PNGs from the retained JSON files, run this command from the repository root with Python and Matplotlib 3.6.3. The maximum-count panels use a symmetric logarithmic scale with a linear region around zero so small counts remain visible.
+
+```sh
+python3 docs/validation/phase-3-results/plot_threshold_sensitivity.py
+```
+
+To reproduce a summary from the local raw data, use the offline comparison command below with either source run, set `--threshold` to 8, 16, 24 or 32, and give each run a fresh output directory.
+
+## Remaining experimental limitations
+
+- The evidence covers two stationary runs with a single tested camera–LiDAR setup. Motion, broader lighting and exposure conditions, other target distances and reflectances, other sensor modes, and independent repeatability remain untested.
+- The sweep reuses the same images at every threshold. It measures sensitivity to the scoring threshold. Pixel counts depend on the reference image and can respond to drift, ambient flicker, clipping and ISP processing. A zero score bounds threshold crossings against that reference, and weak residual interference can remain below the threshold.
+- Frame cadence produces overlapping measured gaps across requested guards. The UART receipt timestamp is a host event, and first-row exposure timing is an estimate with unmeasured error. The minimum effective guard and optical emission end remain undetermined. Denser sampling at short measured gaps and synchronized optical instrumentation are needed to establish those limits.
 
 ## Timing model
 
@@ -135,7 +176,7 @@ The brightening score counts pixels where any RGB channel rises above the initia
 
 1. Look for repeatable artifacts in continuous 100 Hz images and low scores in both later 0 Hz controls. A continuous control with no detectable artifacts gives weak evidence for a guard. Large changes in the 0 Hz controls indicate drift or an unstable setup.
 2. Compare triggered images with the 0 Hz controls and plot or bin their scores against the measured response-to-exposure gaps. Short requested guards can have overlapping measured gaps due to frame cadence. Identical-looking groups do not establish that the shortest nominal guard is sufficient.
-3. Repeat at additional thresholds, distances, surface reflectances, and lighting or exposure settings. A zero count means no pixel met the configured threshold. The score can miss weak or saturated features and respond to motion or lighting drift.
+3. Repeat at additional distances, surface reflectances, and lighting or exposure settings. A zero count means no pixel met the configured threshold. The score can miss weak or saturated features and respond to motion or lighting drift.
 4. Sample lower *measured* gaps before trying to bound the minimum. UART receipt is a host event and rolling-shutter first-row timing is estimated. Use a photodiode and synchronized timing instrumentation to measure the optical emission duration or end directly.
 5. Both full runs were stationary. Verify motion, other sensor modes, and repeatability before generalizing the 5 ms recommendation.
 
