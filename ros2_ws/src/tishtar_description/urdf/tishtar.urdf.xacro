@@ -11,12 +11,27 @@
   <xacro:property name="chassis_thickness" value="0.004"/>
   <xacro:property name="chassis_center_z" value="0.065"/> <!-- relative to axle-height base_link -->
   <xacro:property name="wheel_width" value="0.035"/>
-  <xacro:property name="pan_pivot_z" value="0.17"/>
-  <xacro:property name="tilt_above_pan" value="0.04"/>
+  <!-- Ruler measurements in metres, pending calibration -->
+  <xacro:property name="d1" value="0.027"/>
+  <xacro:property name="d2" value="0.020"/>
+  <xacro:property name="d3" value="0.004"/>
+  <xacro:property name="d4" value="0.005"/>
+  <xacro:property name="d5" value="0.060"/>
+  <xacro:property name="d6" value="0.185"/>
+  <!-- Provisional signs in optical coordinates: +right, +forward -->
+  <xacro:property name="lidar_optical_x_sign" value="1"/>
+  <xacro:property name="lidar_optical_z_sign" value="1"/>
+  <!-- Place the pan frame at tilt-axis height until pivot separation is measured. -->
+  <xacro:property name="tilt_height" value="${d6 - wheel_radius}"/>
+  <xacro:property name="servo_height" value="0.0285"/>
+  <xacro:property name="lidar_depth" value="0.016"/>
 
   <material name="chassis_black"><color rgba="0.13 0.16 0.20 1"/></material>
   <material name="wheel_grey"><color rgba="0.25 0.27 0.30 1"/></material>
-  <material name="sensor_blue"><color rgba="0.17 0.49 0.85 1"/></material>
+  <material name="lidar_blue"><color rgba="0.17 0.49 0.85 1"/></material>
+  <material name="servo_purple"><color rgba="0.52 0.35 0.74 1"/></material>
+  <material name="bracket_orange"><color rgba="0.85 0.53 0.20 1"/></material>
+  <material name="lens_black"><color rgba="0.07 0.08 0.09 1"/></material>
   <material name="camera_green"><color rgba="0.20 0.70 0.48 1"/></material>
 
   <!-- Ground projection: no map/odom publishers in this visualization demo -->
@@ -54,50 +69,75 @@
   <xacro:wheel name="rear_left" x="${-wheelbase/2}" y="${wheel_track/2}"/>
   <xacro:wheel name="rear_right" x="${-wheelbase/2}" y="${-wheel_track/2}"/>
 
-  <!-- Temporary camera tower and pan/tilt pivot offsets; not yet measured -->
-  <link name="camera_mount_link">
-    <visual>
-      <origin xyz="0 0 ${pan_pivot_z/2}"/>
-      <geometry><cylinder radius="0.008" length="${pan_pivot_z}"/></geometry>
-      <material name="sensor_blue"/>
+  <!-- Servo envelopes and bracket are visual proxies. Axes and limits are model coordinates. -->
+  <link name="pan_base_link">
+    <visual name="pan_servo">
+      <origin xyz="0 0 ${-servo_height/2}"/>
+      <geometry><box size="0.0228 0.0122 ${servo_height}"/></geometry>
+      <material name="servo_purple"/>
     </visual>
   </link>
-  <joint name="base_to_camera_mount" type="fixed">
-    <parent link="base_link"/><child link="camera_mount_link"/>
-    <origin xyz="0.035 0 0" rpy="0 0 0"/>
+  <joint name="base_to_pan_base" type="fixed">
+    <parent link="base_link"/><child link="pan_base_link"/>
+    <origin xyz="${d5} 0 ${tilt_height}"/>
   </joint>
-  <link name="camera_pan_link">
-    <visual><geometry><cylinder radius="0.022" length="0.018"/></geometry><material name="sensor_blue"/></visual>
+  <link name="pan_link">
+    <visual name="tilt_servo">
+      <origin xyz="0 ${servo_height/2} 0"/>
+      <geometry><box size="0.0228 ${servo_height} 0.0122"/></geometry>
+      <material name="servo_purple"/>
+    </visual>
   </link>
   <joint name="camera_pan_joint" type="revolute">
-    <parent link="camera_mount_link"/><child link="camera_pan_link"/>
-    <origin xyz="0 0 ${pan_pivot_z}" rpy="0 0 0"/>
+    <parent link="pan_base_link"/><child link="pan_link"/>
     <axis xyz="0 0 1"/>
     <limit lower="-1.0" upper="1.0" effort="1.0" velocity="1.0"/>
   </joint>
-  <link name="camera_tilt_link">
-    <visual><geometry><box size="0.038 0.025 0.024"/></geometry><material name="sensor_blue"/></visual>
+  <link name="tilt_link">
+    <visual name="sensor_bracket">
+      <!-- Reuse the previous tilt visual envelope as a bracket stand-in. -->
+      <geometry><box size="0.038 0.025 0.024"/></geometry>
+      <material name="bracket_orange"/>
+    </visual>
   </link>
   <joint name="camera_tilt_joint" type="revolute">
-    <parent link="camera_pan_link"/><child link="camera_tilt_link"/>
-    <origin xyz="0 0 ${tilt_above_pan}" rpy="0 0 0"/>
+    <parent link="pan_link"/><child link="tilt_link"/>
     <axis xyz="0 1 0"/>
     <limit lower="-0.7" upper="0.7" effort="1.0" velocity="1.0"/>
   </joint>
   <link name="camera_link">
-    <visual>
-      <origin xyz="0.024 0 0"/>
-      <geometry><box size="0.045 0.025 0.025"/></geometry>
+    <!-- Approximate PCB and lens within the nominal 25 x 24 x 9 mm module. -->
+    <visual name="camera_pcb">
+      <origin xyz="-0.008 0 0"/>
+      <geometry><box size="0.002 0.024 0.025"/></geometry>
       <material name="camera_green"/>
+    </visual>
+    <visual name="camera_lens">
+      <origin xyz="-0.0035 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.004" length="0.007"/></geometry>
+      <material name="lens_black"/>
     </visual>
   </link>
   <joint name="tilt_to_camera" type="fixed">
-    <parent link="camera_tilt_link"/><child link="camera_link"/>
-    <origin xyz="0.035 0 0" rpy="0 0 0"/>
+    <parent link="tilt_link"/><child link="camera_link"/>
+    <!-- Assume d2 is along +X to the optical center at model zero. -->
+    <origin xyz="${d2} 0 0"/>
   </joint>
   <link name="camera_optical_frame"/>
   <joint name="camera_to_optical" type="fixed">
     <parent link="camera_link"/><child link="camera_optical_frame"/>
-    <origin xyz="0.047 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+  <link name="lidar_link">
+    <visual name="tfmini_housing">
+      <!-- Apertures span Y (42 mm), front height Z (15 mm), depth X (16 mm). -->
+      <origin xyz="${-lidar_depth/2} 0 0"/>
+      <geometry><box size="${lidar_depth} 0.042 0.015"/></geometry>
+      <material name="lidar_blue"/>
+    </visual>
+  </link>
+  <joint name="tilt_to_lidar" type="fixed">
+    <parent link="tilt_link"/><child link="lidar_link"/>
+    <origin xyz="${d2 + lidar_optical_z_sign*d4} ${-lidar_optical_x_sign*d3} ${d1}"/>
   </joint>
 </robot>
