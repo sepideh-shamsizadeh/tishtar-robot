@@ -95,7 +95,10 @@ def open_imx219(
     from picamera2 import Picamera2
 
     tuning = Picamera2.load_tuning_file(tuning_path)
-    camera = Picamera2(tuning=tuning)
+    try:
+        camera = Picamera2(tuning=tuning)
+    except IndexError as exc:
+        raise RuntimeError('Picamera2 could not find the IMX219 camera') from exc
     try:
         model = camera.camera_properties.get('Model', '')
         if 'imx219' not in model.lower():
